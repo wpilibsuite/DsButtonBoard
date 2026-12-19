@@ -35,8 +35,11 @@ placement notes, including D2's B3 placement angle.
 
 ## Flash and test
 
-1. Download `pico-controller-pico2.uf2` from **Assets** on the
-   [latest GitHub release](https://github.com/wpilibsuite/DsButtonBoard/releases/latest).
+Before applying power to a new assembly, use the
+[R9 inspection and bench checks](bring-up.md).
+
+1. [Build `pico-controller-pico2.uf2`](../../README.md#build-from-source)
+   or download the [Pico 2 CI artifact](../../README.md#continuous-integration).
 2. Hold **BOOTSEL** on the Pico 2 while plugging in a USB data cable.
 3. Release the button when the `RP2350` drive appears. Copy the UF2 to
    the drive. The Pico 2 reboots automatically.

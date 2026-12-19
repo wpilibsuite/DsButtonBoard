@@ -22,8 +22,10 @@ UF2 file, a USB data cable, and access to **BOOTSEL**.
 | Raspberry Pi Pico (RP2040) | `pico-controller-pico1.uf2` | `RPI-RP2` |
 | Raspberry Pi Pico 2 (RP2350), including the SL3 carrier | `pico-controller-pico2.uf2` | `RP2350` |
 
-1. Download the matching `.uf2` file from **Assets** on the
-   [latest GitHub release](https://github.com/wpilibsuite/DsButtonBoard/releases/latest).
+1. [Build the matching UF2](#build-from-source) or download the artifact
+   for your board from a [successful CI run](#continuous-integration).
+   When a [release](https://github.com/wpilibsuite/DsButtonBoard/releases)
+   is available, you can also use its **Assets**.
 2. Unplug the board, hold **BOOTSEL**, and reconnect it over USB. Release the
    button when the drive appears.
 3. Copy the matching `.uf2` file to the drive. The drive ejects automatically and
@@ -147,7 +149,25 @@ LED resistor and separate 5 V data buffers for D2 and J26. Both Pico builds
 wait 350 µs after each RGB write so the pixels can latch the color before
 the next update.
 
-The GP25 heartbeat repeats for as long as the Embassy application is running.
+### Switch timing and USB sleep
+
+While configured and awake, the firmware scans each switch every 1 ms.
+A change takes five consecutive matching samples (about 4 ms). USB reports
+still go out every 8 ms. Check short taps with your actual switches. A pulse
+that ends between reports can be missed.
+
+USB suspend pauses scanning and the heartbeat, blanks the slot LEDs, and
+sends black to both RGB pixels. On resume the firmware reads the switches
+again and restores the host's slot and color. A bus reset clears both.
+The [SL3 accessory rails stay powered](hardware/pico2-sl3/bring-up.md#optional-usb-power-measurements)
+even when the LEDs are dark.
+
+The firmware discards unsent switch samples when polling stops. On Pico 2
+and RP2040 B2 or later it also requests cancellation of an old packet in
+the USB controller. Early RP2040 B0/B1 chips lack reliable endpoint abort
+([RP2040-E2](https://datasheets.raspberrypi.com/rp2040/rp2040-datasheet.pdf)).
+On those chips or if an abort times out, one previously queued report can
+still reach the host.
 
 ### Stock analog trigger
 
@@ -158,6 +178,14 @@ You can leave GP26 open if you only need buttons. Its pull-down holds the
 trigger at the released end. The stock joystick reports the trigger on raw
 axis 4, from about `-1.0` to `+1.0` in robot code.
 [Raspberry Pi pinouts](https://www.raspberrypi.com/documentation/microcontrollers/pico-series.html#non-wireless-board-layout)
+
+The pull-down also loads the wiper, so mechanical half travel can read
+slightly below center. For a specific trigger, record the raw GP26 ADC
+codes at release, half travel and full travel. Use [RTT](#optional-swd-debugging)
+with `DEFMT_LOG=trace` and look for `GP26 ADC`. Set `TRIGGER_CALIBRATION`
+in [src/lib.rs](src/lib.rs) to those three increasing values and rebuild.
+The firmware maps each half separately and clamps beyond the endpoints.
+The default `[0, 2048, 4095]` passes through every ADC code unchanged.
 
 ### Player-slot behavior
 
@@ -285,8 +313,11 @@ DsButtonBoard/
 |-- sinput-hid/      # In-tree, transport-independent SINPUT implementation
 |-- xtask/           # Host build task for ELF-to-UF2 conversion
 `-- src/
-    |-- firmware.rs  # Shared Embassy USB, GPIO, and WS2812 runtime
-    `-- lib.rs       # Pin/control assignments and device configuration
+    |-- firmware.rs   # Shared Embassy USB, GPIO, and WS2812 runtime
+    |-- firmware/     # RP USB endpoint handling
+    |-- input.rs      # Switch debounce and trigger calibration
+    |-- hid_output.rs # HID control transfer framing
+    `-- lib.rs        # Pin/control assignments and device configuration
 ```
 
 All packages are members of one Cargo workspace. The firmware uses Embassy for
@@ -415,8 +446,9 @@ Remove-Item Env:DEFMT_LOG
 
 ## Tests
 
-Host tests cover joystick and gamepad mappings, extra button ordering, output
-decoding, identity, serial formatting, and the SINPUT protocol.
+Host tests cover switch debounce, trigger calibration, joystick and gamepad
+mappings, extra button ordering, identity, serial formatting, HID control
+reports, busy endpoints, and the SINPUT protocol.
 
 ```sh
 cargo fmt --all --check

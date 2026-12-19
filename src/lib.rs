@@ -6,6 +6,9 @@ pub mod firmware;
 #[cfg(any(test, all(target_arch = "arm", target_os = "none")))]
 mod hid_output;
 
+#[cfg(any(test, all(target_arch = "arm", target_os = "none")))]
+mod input;
+
 use sinput_hid::{
     Button, ButtonCapabilities, Buttons, DeviceConfig, FaceButtonStyle, GamepadFormat, GamepadType,
     JoystickCapabilities, LedCapabilities, MotionCapabilities, TouchpadCapabilities,
@@ -14,6 +17,15 @@ use sinput_hid::{
 
 /// SINPUT input-report cadence for the button board.
 pub const REPORT_PERIOD_US: u16 = 8_000;
+
+/// Raw GP26 ADC codes at release, half travel, and full travel.
+/// The stock mapping passes all 12-bit readings through unchanged.
+pub const TRIGGER_CALIBRATION: [u16; 3] = [0, 2_048, 4_095];
+
+const _: () = {
+    let [low, center, high] = TRIGGER_CALIBRATION;
+    assert!(low < center && center < high && high <= 4_095);
+};
 
 /// Zero-based Driver Station slot for the correct-slot LED.
 ///

@@ -2,14 +2,13 @@ use core::cmp::min;
 
 use crate::{
     ConfigStatus, ConnectionStatus, DeviceConfig, GamepadInput, HapticChannel, Hooks, Motion,
-    RumbleChannel, StereoHaptics, StereoRumble, Touchpads, descriptors::OUTPUT_REPORT_ID,
+    RumbleChannel, StereoHaptics, StereoRumble, Touchpads,
+    descriptors::{FEATURE_REPORT_ID, INPUT_REPORT_ID, OUTPUT_REPORT_ID},
 };
 
 /// Length of every SINPUT device-to-host report.
 pub const INPUT_REPORT_LEN: usize = 64;
 
-const INPUT_REPORT_ID: u8 = 0x01;
-const FEATURE_REPORT_ID: u8 = 0x02;
 const COMMAND_HAPTIC: u8 = 0x01;
 const COMMAND_FEATURES: u8 = 0x02;
 const COMMAND_PLAYER_LED: u8 = 0x03;
@@ -142,9 +141,33 @@ impl<H: Hooks> Sinput<H> {
         if self.feature_requested {
             self.feature_requested = false;
             self.write_feature_report(out);
-            return;
+        } else {
+            self.write_state_report(out);
         }
+    }
 
+    /// Offers one interrupt report to a nonblocking transport. If the endpoint
+    /// is busy, discard live samples and retry a capabilities reply next time.
+    pub fn try_send_input_report(&mut self, send: impl FnOnce(&[u8; INPUT_REPORT_LEN]) -> bool) {
+        let pending = self.feature_requested;
+        if !send(&self.generate_input_report()) {
+            self.feature_requested = pending;
+        }
+    }
+
+    /// Answers HID `GET_REPORT` without consuming an interrupt capabilities request.
+    /// Returns the length including the ID, or None for a bad ID or short buffer.
+    pub fn get_input_report(&mut self, id: u8, buf: &mut [u8]) -> Option<usize> {
+        let out = buf.get_mut(..INPUT_REPORT_LEN)?.try_into().ok()?;
+        match id {
+            INPUT_REPORT_ID => self.write_state_report(out),
+            FEATURE_REPORT_ID => self.write_feature_report(out),
+            _ => return None,
+        }
+        Some(INPUT_REPORT_LEN)
+    }
+
+    fn write_state_report(&mut self, out: &mut [u8; INPUT_REPORT_LEN]) {
         if let Some(power) = self.hooks.read_power() {
             self.charge_percent = min(power.charge_percent, 100);
             self.plug_status = connection_status_to_wire(power.connection_status);

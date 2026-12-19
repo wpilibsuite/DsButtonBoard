@@ -304,3 +304,63 @@ fn malformed_output_is_rejected_without_a_callback() {
 fn read_i16(report: &[u8; 64], offset: usize) -> i16 {
     i16::from_le_bytes([report[offset], report[offset + 1]])
 }
+
+#[test]
+fn control_reads_sample_inputs_and_leave_the_interrupt_reply_pending() {
+    let mut engine = Sinput::new(DeviceConfig::default(), RecordingHooks::default());
+    engine.handle_output_report(&[3, 2]).unwrap();
+    let mut buf = [0xaa; 65];
+    for id in [0, 3, 255] {
+        assert_eq!(engine.get_input_report(id, &mut buf), None);
+    }
+    assert_eq!(engine.get_input_report(1, &mut buf[..63]), None);
+    assert_eq!(buf, [0xaa; 65]);
+
+    for pressed in [true, false] {
+        engine.hooks_mut().input = Some(GamepadInput {
+            buttons: Buttons::default().with(Button::South, pressed),
+            ..GamepadInput::default()
+        });
+        assert_eq!(engine.get_input_report(1, &mut buf), Some(64));
+        assert_eq!((buf[0], buf[3]), (1, u8::from(pressed)));
+    }
+    assert_eq!(engine.get_input_report(2, &mut buf), Some(64));
+    assert_eq!(buf[0], 2);
+    assert_eq!(buf[64], 0xaa);
+    assert_eq!(engine.generate_input_report(), buf[..64]);
+    assert_eq!(engine.generate_input_report()[0], 1);
+    assert_eq!(engine.get_input_report(2, &mut buf), Some(64));
+    assert_eq!(engine.generate_input_report()[0], 1);
+}
+
+#[test]
+fn busy_endpoint_discards_button_samples_but_retries_capabilities() {
+    let mut engine = Sinput::new(DeviceConfig::default(), RecordingHooks::default());
+    for ms in (8..=1008).step_by(8) {
+        engine.hooks_mut().input = Some(GamepadInput {
+            buttons: Buttons::default().with(Button::South, ms == 16),
+            ..GamepadInput::default()
+        });
+        engine.try_send_input_report(|report| {
+            let accepted = ms == 8 || ms >= 1000;
+            if accepted {
+                assert_eq!((report[0], report[3]), (1, 0));
+            }
+            assert_eq!(report[3], u8::from(ms == 16));
+            accepted
+        });
+    }
+
+    engine.handle_output_report(&[3, 2]).unwrap();
+    for accepted in [false, false, true] {
+        engine.try_send_input_report(|report| {
+            assert_eq!(report[0], 2);
+            accepted
+        });
+    }
+    assert_eq!(engine.generate_input_report()[0], 1);
+    engine.handle_output_report(&[3, 2]).unwrap();
+    engine.try_send_input_report(|_| false);
+    engine.reset_session();
+    assert_eq!(engine.generate_input_report()[0], 1);
+}

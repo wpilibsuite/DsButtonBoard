@@ -1,8 +1,14 @@
-use core::cell::{Cell, RefCell};
+mod usb_in;
+
+use core::{
+    cell::{Cell, RefCell},
+    task::Poll,
+};
 
 use embassy_futures::{
-    join::{join, join5},
-    select::{Either, select},
+    join::{join, join4},
+    poll_once,
+    select::select,
 };
 use embassy_rp::{
     Peri,
@@ -15,7 +21,7 @@ use embassy_rp::{
     usb::{Driver as UsbDriver, InterruptHandler as UsbInterruptHandler},
 };
 use embassy_sync::{blocking_mutex::raw::CriticalSectionRawMutex, signal::Signal};
-use embassy_time::{Duration, Instant, Ticker, Timer};
+use embassy_time::{Duration, Instant, Timer};
 use embassy_usb::{
     Builder, Config as UsbConfig, Handler as UsbHandler, UsbVersion,
     class::hid::{
@@ -27,15 +33,17 @@ use embassy_usb::{
 use smart_leds::RGB8;
 
 use crate::{
-    BUTTON_ASSIGNMENTS, BUTTON_INPUT_COUNT, REPORT_PERIOD_US, device_config,
-    hid_output::control_output_report, player_slot_is_correct, rgb_channels, usb_serial_number,
+    BUTTON_ASSIGNMENTS, BUTTON_INPUT_COUNT, REPORT_PERIOD_US, TRIGGER_CALIBRATION, device_config,
+    hid_output::control_output_report,
+    input::{Debouncer, calibrate_trigger},
+    player_slot_is_correct, rgb_channels, usb_serial_number,
 };
 use sinput_hid::{
-    Buttons, ConnectionStatus, GamepadInput, Hooks, OutputCommand, OutputReportStatus, Power,
-    Sinput,
+    Buttons, ConnectionStatus, GamepadInput, Hooks, INPUT_REPORT_LEN, OutputCommand,
+    OutputReportStatus, Power, Sinput,
     descriptors::{
-        DEFAULT_PRODUCT_ID, DEFAULT_VENDOR_ID, HID_REPORT_DESCRIPTOR, OUTPUT_REPORT_ID,
-        OUTPUT_REPORT_LEN,
+        DEFAULT_PRODUCT_ID, DEFAULT_VENDOR_ID, HID_REPORT_DESCRIPTOR, INPUT_REPORT_ID,
+        OUTPUT_REPORT_ID, OUTPUT_REPORT_LEN,
     },
 };
 
@@ -46,6 +54,7 @@ bind_interrupts!(struct Irqs {
 });
 
 const USB_PACKET_SIZE: usize = 64;
+const _: () = assert!(INPUT_REPORT_LEN == USB_PACKET_SIZE);
 
 // WS2812B-V5/V6 receivers need more than 280 us of low time to latch.
 // Also covers SK6812 variants. Delay after the driver's write (the 55 us
@@ -71,9 +80,33 @@ pub struct BoardPeripherals {
 
 struct Board<'d> {
     buttons: [Input<'d>; BUTTON_INPUT_COUNT],
+    switches: Debouncer,
     correct_slot_led: Output<'d>,
+    slot_lit: bool,
+    rgb: [u8; 3],
     adc: Adc<'d, Blocking>,
     left_trigger: Channel<'d>,
+}
+
+impl Board<'_> {
+    fn raw_buttons(&self) -> Buttons {
+        let mut buttons = Buttons::default();
+        for (input, button) in self.buttons.iter().zip(BUTTON_ASSIGNMENTS) {
+            buttons.set(button, input.is_low());
+        }
+
+        buttons
+    }
+
+    fn sample_switches(&mut self) {
+        self.switches.sample(self.raw_buttons());
+    }
+
+    fn show_indicators(&mut self, visible: bool) {
+        self.correct_slot_led
+            .set_level(Level::from(visible && self.slot_lit));
+        RGB_LED.signal(if visible { self.rgb } else { [0; 3] });
+    }
 }
 
 impl Hooks for Board<'_> {
@@ -85,14 +118,10 @@ impl Hooks for Board<'_> {
     }
 
     fn read_input(&mut self) -> Option<GamepadInput> {
-        let mut buttons = Buttons::default();
-        for (input, button) in self.buttons.iter().zip(BUTTON_ASSIGNMENTS) {
-            buttons.set(button, input.is_low());
-        }
-
-        // Triggers take the raw 12-bit reading. Center readings for added stick
-        // axes as shown in the README's analog input example.
-        let left_trigger = self.adc.blocking_read(&mut self.left_trigger).unwrap_or(0);
+        let buttons = self.switches.buttons();
+        let raw = self.adc.blocking_read(&mut self.left_trigger).unwrap_or(0);
+        defmt::trace!("GP26 ADC {=u16}", raw);
+        let left_trigger = calibrate_trigger(raw, TRIGGER_CALIBRATION);
         Some(GamepadInput {
             buttons,
             left_trigger,
@@ -101,12 +130,13 @@ impl Hooks for Board<'_> {
     }
 
     fn set_player_leds(&mut self, player_number: u8) {
-        self.correct_slot_led
-            .set_level(Level::from(player_slot_is_correct(player_number)));
+        self.slot_lit = player_slot_is_correct(player_number);
+        self.correct_slot_led.set_level(Level::from(self.slot_lit));
     }
 
     fn set_joystick_rgb(&mut self, rgb: u32) {
-        RGB_LED.signal(rgb_channels(rgb));
+        self.rgb = rgb_channels(rgb);
+        RGB_LED.signal(self.rgb);
     }
 }
 
@@ -115,18 +145,69 @@ struct Controller<'d> {
     sinput: RefCell<Sinput<Board<'d>>>,
     vbus_present: Cell<bool>,
     configured: Cell<bool>,
-    session_ended: Signal<CriticalSectionRawMutex, ()>,
+    suspended: Cell<bool>,
+    last_packet_was_state: Cell<bool>,
+    panel_changed: Signal<CriticalSectionRawMutex, ()>,
 }
 
-impl Controller<'_> {
+impl<'d> Controller<'d> {
+    fn new(board: Board<'d>, identity: [u8; 6]) -> Self {
+        Self {
+            sinput: RefCell::new(Sinput::new(device_config(identity), board)),
+            vbus_present: Cell::new(false),
+            configured: Cell::new(false),
+            suspended: Cell::new(false),
+            last_packet_was_state: Cell::new(false),
+            panel_changed: Signal::new(),
+        }
+    }
+
+    fn active(&self) -> bool {
+        self.configured.get() && !self.suspended.get()
+    }
+
+    fn refresh_panel(&self) {
+        if self.active() {
+            let mut device = self.sinput.borrow_mut();
+            let board = device.hooks_mut();
+            let buttons = board.raw_buttons();
+            board.switches.seed(buttons);
+        }
+        self.panel_changed.signal(());
+    }
+
+    fn expire_state(&self) {
+        // A queued capabilities reply remains valid across suspend.
+        if self.last_packet_was_state.get() {
+            usb_in::expire_state();
+        }
+    }
+
+    fn send_report(&self, writer: &mut InputWriter<'_>) {
+        let mut device = self.sinput.borrow_mut();
+        self.expire_state();
+        // One 64-byte packet, no ZLP. On the RP driver Pending means
+        // no bytes were queued. Never wait with a sampled button state.
+        device.try_send_input_report(|report| {
+            let sent = matches!(poll_once(writer.write(report)), Poll::Ready(Ok(())));
+            if sent {
+                self.last_packet_was_state.set(report[0] == INPUT_REPORT_ID);
+            }
+            sent
+        });
+    }
+
     fn end_usb_session(&self) {
         self.configured.set(false);
+        // A bus reset can end suspend without a resume callback.
+        self.suspended.set(false);
+        self.last_packet_was_state.set(false);
         self.sinput.borrow_mut().reset_session();
-        self.session_ended.signal(());
+        self.refresh_panel();
     }
 }
 
-struct OutputRequestHandler<'a, 'd> {
+struct HidRequestHandler<'a, 'd> {
     controller: &'a Controller<'d>,
     on_control_pipe: bool,
 }
@@ -150,9 +231,25 @@ impl UsbHandler for UsbEventHandler<'_, '_> {
         defmt::debug!("USB bus reset");
     }
 
+    fn suspended(&mut self, suspended: bool) {
+        if self.controller.suspended.replace(suspended) == suspended {
+            return;
+        }
+        if suspended {
+            self.controller.expire_state();
+        }
+        self.controller
+            .sinput
+            .borrow_mut()
+            .hooks_mut()
+            .show_indicators(!suspended);
+        self.controller.refresh_panel();
+    }
+
     fn configured(&mut self, configured: bool) {
         if configured && self.controller.vbus_present.get() {
             self.controller.configured.set(true);
+            self.controller.refresh_panel();
             defmt::info!("SINPUT USB configured");
         } else {
             self.controller.end_usb_session();
@@ -177,7 +274,7 @@ fn make_usb_config(serial_number: &str) -> UsbConfig<'_> {
     config
 }
 
-async fn run_watchdog_led(mut led: Output<'_>) {
+async fn run_watchdog_led(led: &mut Output<'_>) {
     loop {
         led.set_high();
         Timer::after(Duration::from_secs(5)).await;
@@ -186,35 +283,73 @@ async fn run_watchdog_led(mut led: Output<'_>) {
     }
 }
 
-async fn run_input<'d>(
-    controller: &Controller<'_>,
-    mut writer: HidWriter<'d, UsbDriver<'d, USB>, USB_PACKET_SIZE>,
-) {
+type InputWriter<'d> = HidWriter<'d, UsbDriver<'d, USB>, USB_PACKET_SIZE>;
+
+async fn run_input(controller: &Controller<'_>, writer: &mut InputWriter<'_>) {
+    let scan = Duration::from_millis(1);
     let period = Duration::from_micros(u64::from(REPORT_PERIOD_US));
-    let mut ticker = Ticker::every(period);
+    let mut next_scan = Instant::now();
+    let mut next_report = next_scan;
 
     loop {
-        ticker.next().await;
-        if !controller.configured.get() {
-            continue;
+        let now = Instant::now();
+        controller.sinput.borrow_mut().hooks_mut().sample_switches();
+        if now >= next_report {
+            controller.send_report(writer);
+            next_report += period;
+            if next_report <= now {
+                next_report = now + period;
+            }
         }
 
-        // Cancel a report still waiting to be written when its session ends.
-        controller.session_ended.reset();
-        let started = Instant::now();
-        let report = controller.sinput.borrow_mut().generate_input_report();
-        let result = select(controller.session_ended.wait(), writer.write(&report)).await;
-        // USB polling can stop during suspend. Skip missed samples instead
-        // of sending a burst of reports when polling resumes.
-        if matches!(result, Either::First(())) || started.elapsed() >= period {
-            ticker.reset();
+        next_scan += scan;
+        if next_scan <= now {
+            // Missed samples cannot count towards debounce.
+            next_scan = now + scan;
+        }
+        Timer::at(next_scan).await;
+    }
+}
+
+async fn run_panel(controller: &Controller<'_>, mut writer: InputWriter<'_>, mut led: Output<'_>) {
+    loop {
+        controller.panel_changed.reset();
+        if controller.suspended.get() {
+            led.set_low();
+            controller.panel_changed.wait().await;
+        } else {
+            let awake = async {
+                if controller.active() {
+                    join(
+                        run_watchdog_led(&mut led),
+                        run_input(controller, &mut writer),
+                    )
+                    .await;
+                } else {
+                    run_watchdog_led(&mut led).await;
+                }
+            };
+            select(controller.panel_changed.wait(), awake).await;
         }
     }
 }
 
-impl RequestHandler for OutputRequestHandler<'_, '_> {
+impl RequestHandler for HidRequestHandler<'_, '_> {
+    fn get_report(&mut self, id: ReportId, buf: &mut [u8]) -> Option<usize> {
+        let ReportId::In(id) = id else {
+            return None;
+        };
+        if !self.controller.active() {
+            return None;
+        }
+        self.controller
+            .sinput
+            .borrow_mut()
+            .get_input_report(id, buf)
+    }
+
     fn set_report(&mut self, id: ReportId, data: &[u8]) -> OutResponse {
-        if !matches!(id, ReportId::Out(OUTPUT_REPORT_ID)) || !self.controller.configured.get() {
+        if !matches!(id, ReportId::Out(OUTPUT_REPORT_ID)) || !self.controller.active() {
             return OutResponse::Rejected;
         }
 
@@ -256,17 +391,15 @@ pub async fn run(hardware: BoardPeripherals, identity: [u8; 6]) {
 
     let board = Board {
         buttons: hardware.buttons.map(|pin| Input::new(pin, Pull::Up)),
+        switches: Debouncer::default(),
         correct_slot_led: Output::new(hardware.correct_slot_led, Level::Low),
+        slot_lit: false,
+        rgb: [0; 3],
         adc: Adc::new_blocking(hardware.adc, AdcConfig::default()),
         // Keep the trigger released when no potentiometer is wired.
         left_trigger: Channel::new_pin(hardware.left_trigger, Pull::Down),
     };
-    let controller = Controller {
-        sinput: RefCell::new(Sinput::new(device_config(identity), board)),
-        vbus_present: Cell::new(false),
-        configured: Cell::new(false),
-        session_ended: Signal::new(),
-    };
+    let controller = Controller::new(board, identity);
 
     let Pio {
         mut common, sm0, ..
@@ -289,7 +422,7 @@ pub async fn run(hardware: BoardPeripherals, identity: [u8; 6]) {
     let mut usb_event_handler = UsbEventHandler {
         controller: &controller,
     };
-    let mut control_output_handler = OutputRequestHandler {
+    let mut control_handler = HidRequestHandler {
         controller: &controller,
         on_control_pipe: true,
     };
@@ -305,7 +438,7 @@ pub async fn run(hardware: BoardPeripherals, identity: [u8; 6]) {
     builder.handler(&mut usb_event_handler);
     let hid_config = HidConfig {
         report_descriptor: &HID_REPORT_DESCRIPTOR,
-        request_handler: Some(&mut control_output_handler),
+        request_handler: Some(&mut control_handler),
         poll_ms: 1,
         max_packet_size: 64,
         hid_subclass: HidSubclass::No,
@@ -331,9 +464,8 @@ pub async fn run(hardware: BoardPeripherals, identity: [u8; 6]) {
         }
     };
     let usb_fut = join(vbus_fut, usb.run());
-    let input_fut = run_input(&controller, writer);
     let output_fut = async {
-        let mut endpoint_output_handler = OutputRequestHandler {
+        let mut endpoint_output_handler = HidRequestHandler {
             controller: &controller,
             on_control_pipe: false,
         };
@@ -347,9 +479,13 @@ pub async fn run(hardware: BoardPeripherals, identity: [u8; 6]) {
             ws2812.write(&[RGB8::new(r, g, b)]).await;
         }
     };
-    let watchdog_fut = run_watchdog_led(Output::new(hardware.watchdog_led, Level::High));
+    let panel_fut = run_panel(
+        &controller,
+        writer,
+        Output::new(hardware.watchdog_led, Level::Low),
+    );
 
-    join5(usb_fut, input_fut, output_fut, rgb_fut, watchdog_fut).await;
+    join4(usb_fut, panel_fut, output_fut, rgb_fut).await;
 }
 
 fn log_output_command(command: OutputCommand) {
