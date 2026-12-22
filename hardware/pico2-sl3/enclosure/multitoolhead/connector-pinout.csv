@@ -1,0 +1,80 @@
+Board connector,Silkscreen,Pin,Signal,GPIO / detail,Firmware control
+J1,B00,1,GND,Switch return,
+J1,B00,2,3.3 V out,Shared protected supply,
+J1,B00,3,Signal,"GP2, active low",South / A
+J2,B01,1,GND,Switch return,
+J2,B01,2,3.3 V out,Shared protected supply,
+J2,B01,3,Signal,"GP3, active low",East / B
+J3,B02,1,GND,Switch return,
+J3,B02,2,3.3 V out,Shared protected supply,
+J3,B02,3,Signal,"GP4, active low",West / X
+J4,B03,1,GND,Switch return,
+J4,B03,2,3.3 V out,Shared protected supply,
+J4,B03,3,Signal,"GP5, active low",North / Y
+J5,B04,1,GND,Switch return,
+J5,B04,2,3.3 V out,Shared protected supply,
+J5,B04,3,Signal,"GP6, active low",Left stick click
+J6,B05,1,GND,Switch return,
+J6,B05,2,3.3 V out,Shared protected supply,
+J6,B05,3,Signal,"GP7, active low",Right stick click
+J7,B06,1,GND,Switch return,
+J7,B06,2,3.3 V out,Shared protected supply,
+J7,B06,3,Signal,"GP8, active low",Left bumper
+J8,B07,1,GND,Switch return,
+J8,B07,2,3.3 V out,Shared protected supply,
+J8,B07,3,Signal,"GP9, active low",Right bumper
+J9,B08,1,GND,Switch return,
+J9,B08,2,3.3 V out,Shared protected supply,
+J9,B08,3,Signal,"GP10, active low",Left digital trigger
+J10,B09,1,GND,Switch return,
+J10,B09,2,3.3 V out,Shared protected supply,
+J10,B09,3,Signal,"GP11, active low",Right digital trigger
+J11,B10,1,GND,Switch return,
+J11,B10,2,3.3 V out,Shared protected supply,
+J11,B10,3,Signal,"GP12, active low",Left upper paddle
+J12,B11,1,GND,Switch return,
+J12,B11,2,3.3 V out,Shared protected supply,
+J12,B11,3,Signal,"GP13, active low",Right upper paddle
+J13,B12,1,GND,Switch return,
+J13,B12,2,3.3 V out,Shared protected supply,
+J13,B12,3,Signal,"GP14, active low",Start
+J14,B13,1,GND,Switch return,
+J14,B13,2,3.3 V out,Shared protected supply,
+J14,B13,3,Signal,"GP15, active low",Select / Back
+J15,B14,1,GND,Switch return,
+J15,B14,2,3.3 V out,Shared protected supply,
+J15,B14,3,Signal,"GP16, active low",Guide / Home
+J16,B15,1,GND,Switch return,
+J16,B15,2,3.3 V out,Shared protected supply,
+J16,B15,3,Signal,"GP17, active low",Share / Capture
+J17,B16,1,GND,Switch return,
+J17,B16,2,3.3 V out,Shared protected supply,
+J17,B16,3,Signal,"GP18, active low",Left lower paddle
+J18,B17,1,GND,Switch return,
+J18,B17,2,3.3 V out,Shared protected supply,
+J18,B17,3,Signal,"GP19, active low",Right lower paddle
+J19,B18,1,GND,Switch return,
+J19,B18,2,3.3 V out,Shared protected supply,
+J19,B18,3,Signal,"GP20, active low",Left touchpad click
+J20,B19,1,GND,Switch return,
+J20,B19,2,3.3 V out,Shared protected supply,
+J20,B19,3,Signal,"GP21, active low",Right touchpad click
+J21,B20,1,GND,Switch return,
+J21,B20,2,3.3 V out,Shared protected supply,
+J21,B20,3,Signal,"GP22, active low",Power / extra button
+J22,B21,1,GND,Switch return,
+J22,B21,2,3.3 V out,Shared protected supply,
+J22,B21,3,Signal,"GP27, active low",Misc 1
+J23,B22,1,GND,Switch return,
+J23,B22,2,3.3 V out,Shared protected supply,
+J23,B22,3,Signal,"GP28, active low",Misc 2
+J24,TRIGGER,1,Analog ground,Pot low,
+J24,TRIGGER,2,3.3 V out,Pot high,
+J24,TRIGGER,3,Wiper,GP26,Left trigger / raw axis 4
+J25,SLOT,1,GND,LED cathode,
+J25,SLOT,2,3.3 V out,Not needed for a bare LED,
+J25,SLOT,3,Slot signal,LED anode through R4; GP0 active high,Correct-slot LED
+J26,5V RGB,1,5 V logic data out,GP1 via AHCT buffer,WS2812 GRB
+J26,5V RGB,2,5 V out,Current-limited,Single remote pixel
+J26,5V RGB,3,GND,Pixel return,
+J26,5V RGB,4,NC,Unpopulated cavity,

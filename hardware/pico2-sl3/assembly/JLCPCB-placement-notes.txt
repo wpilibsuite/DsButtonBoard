@@ -1,5 +1,5 @@
-Rev 9 / Assembly B3 placement notes
-DS-Button-Board-Pico2-SL3-R9 — component side up, USB edge at top.
+Rev 10 / Assembly B3 placement notes
+DS-Button-Board-Pico2-SL3-R10 — component side up, USB edge at top.
 
 D2 = C524052 (TONYU DY-S505016/RGBC/6812F-NL-1T), top-emitting,
 mounted on the front. With USB at the top, put the chamfer in the
@@ -11,7 +11,9 @@ footprint and generic KiCad position exports retain their nominal 180°.
 Check the part in the actual assembly preview. If the
 preview is absent or unclear, ask JLCPCB to confirm this pad map.
 
-J1–J26 are hand-installed; do not populate them at JLCPCB.
+Leave J1–J26 unpopulated at JLCPCB. Their holes are intentionally
+staggered by ±0.127 mm for hand soldering. Keep the finished 1.09 mm
+hole pattern as supplied. The B3 assembly BOM and CPL are unchanged.
 
 J27 and J28 = C2897383. Mount both as vertical rows parallel to the long
 board edges. Each socket fits directly over its own 20 finished holes.

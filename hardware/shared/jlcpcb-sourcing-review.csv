@@ -1,18 +1,18 @@
 Board,Designator,MPN,CAD MPN,JLCPCB Part #,JLC Library Class,Source for catalog classification
-Pico 2 R9,C1,CL21B103KBANNNC,CL21B103KBANNNC,C1710,Basic,https://jlcpcb.com/partdetail/C1710
-Pico 2 R9,"C2,C3,C4,C5,C7",CC0805KRX7R9BB104,CL21B104KBCNNNC,C49678,Basic,https://jlcpcb.com/partdetail/C49678
-Pico 2 R9,"C6,C8",CL21B105KBFNNNE,CL21B105KBFNNNE,C28323,Basic,https://jlcpcb.com/partdetail/C28323
-Pico 2 R9,D1,KT-0805G,KT-0805G,C2297,Basic,https://jlcpcb.com/partdetail/Hubei_KentoElec-C2297/C2297
-Pico 2 R9,D2,DY-S505016/RGBC/6812F-NL-1T,DY-S505016/RGBC/6812F-NL-1T,C524052,Extended / Economic and Standard,https://jlcpcb.com/partdetail/Tonyu-DY_S505016_RGBC_6812F_NL1T/C524052
-Pico 2 R9,"J1,J2,J3,J4,J5,J6,J7,J8,J9,J10,J11,J12,J13,J14,J15,J16,J17,J18,J19,J20,J21,J22,J23,J24,J25",1719710103,1719710103,,Hand install / excluded from JLCPCB,
-Pico 2 R9,J26,1719710104,1719710104,,Hand install / excluded from JLCPCB,
-Pico 2 R9,Q1,AO3400A,AO3400A,C20917,Basic,https://jlcpcb.com/partdetail/C20917
-Pico 2 R9,"R4,R5",0805W8F3300T5E,RC0805FR-07330RL,C17630,Basic,https://jlcpcb.com/partdetail/C17630
-Pico 2 R9,R1,0805W8F1000T5E,RC0805FR-07100RL,C17408,Basic,https://jlcpcb.com/partdetail/C17408
-Pico 2 R9,R2,0805W8F1001T5E,RC0805FR-071KL,C17513,Basic,https://jlcpcb.com/partdetail/C17513
-Pico 2 R9,"R3,R7",0805W8F1003T5E,RC0805FR-07100KL,C149504,Basic,https://jlcpcb.com/partdetail/C149504
-Pico 2 R9,R6,0805W8F4700T5E,RC0805FR-07470RL,C17710,Basic,https://jlcpcb.com/partdetail/C17710
-Pico 2 R9,"R8,R9",0805W8F2203T5E,0805W8F2203T5E,C17556,Basic,https://jlcpcb.com/partdetail/18244-0805W8F2203T5E/C17556
-Pico 2 R9,"U2,U3",SN74AHCT1G125DBVR,SN74AHCT1G125DBVR,C7484,Extended,https://jlcpcb.com/partdetail/C7484
-Pico 2 R9,"U4,U5",TPS2553DBVR,TPS2553DBVR,C55266,Extended,https://jlcpcb.com/partdetail/C55266
-Pico 2 R9,"J27,J28",PM254-1-20-Z-8.5,PM254-1-20-Z-8.5,C2897383,Extended / Wave soldering,https://jlcpcb.com/partdetail/HCTL-PM254_1_20_Z_85/C2897383
+Pico 2 R10,C1,CL21B103KBANNNC,CL21B103KBANNNC,C1710,Basic,https://jlcpcb.com/partdetail/C1710
+Pico 2 R10,"C2,C3,C4,C5,C7",CC0805KRX7R9BB104,CL21B104KBCNNNC,C49678,Basic,https://jlcpcb.com/partdetail/C49678
+Pico 2 R10,"C6,C8",CL21B105KBFNNNE,CL21B105KBFNNNE,C28323,Basic,https://jlcpcb.com/partdetail/C28323
+Pico 2 R10,D1,KT-0805G,KT-0805G,C2297,Basic,https://jlcpcb.com/partdetail/Hubei_KentoElec-C2297/C2297
+Pico 2 R10,D2,DY-S505016/RGBC/6812F-NL-1T,DY-S505016/RGBC/6812F-NL-1T,C524052,Extended / Economic and Standard,https://jlcpcb.com/partdetail/Tonyu-DY_S505016_RGBC_6812F_NL1T/C524052
+Pico 2 R10,"J1,J2,J3,J4,J5,J6,J7,J8,J9,J10,J11,J12,J13,J14,J15,J16,J17,J18,J19,J20,J21,J22,J23,J24,J25",1719710103,1719710103,,Hand install / excluded from JLCPCB,
+Pico 2 R10,J26,1719710104,1719710104,,Hand install / excluded from JLCPCB,
+Pico 2 R10,Q1,AO3400A,AO3400A,C20917,Basic,https://jlcpcb.com/partdetail/C20917
+Pico 2 R10,"R4,R5",0805W8F3300T5E,RC0805FR-07330RL,C17630,Basic,https://jlcpcb.com/partdetail/C17630
+Pico 2 R10,R1,0805W8F1000T5E,RC0805FR-07100RL,C17408,Basic,https://jlcpcb.com/partdetail/C17408
+Pico 2 R10,R2,0805W8F1001T5E,RC0805FR-071KL,C17513,Basic,https://jlcpcb.com/partdetail/C17513
+Pico 2 R10,"R3,R7",0805W8F1003T5E,RC0805FR-07100KL,C149504,Basic,https://jlcpcb.com/partdetail/C149504
+Pico 2 R10,R6,0805W8F4700T5E,RC0805FR-07470RL,C17710,Basic,https://jlcpcb.com/partdetail/C17710
+Pico 2 R10,"R8,R9",0805W8F2203T5E,0805W8F2203T5E,C17556,Basic,https://jlcpcb.com/partdetail/18244-0805W8F2203T5E/C17556
+Pico 2 R10,"U2,U3",SN74AHCT1G125DBVR,SN74AHCT1G125DBVR,C7484,Extended,https://jlcpcb.com/partdetail/C7484
+Pico 2 R10,"U4,U5",TPS2553DBVR,TPS2553DBVR,C55266,Extended,https://jlcpcb.com/partdetail/C55266
+Pico 2 R10,"J27,J28",PM254-1-20-Z-8.5,PM254-1-20-Z-8.5,C2897383,Extended / Wave soldering,https://jlcpcb.com/partdetail/HCTL-PM254_1_20_Z_85/C2897383

@@ -48,12 +48,13 @@ non-wireless Pico and Pico 2, which both have their onboard LED on GP25.
 ## Pico 2 SL3 carrier
 
 The optional [SL3 carrier](hardware/README.md) is a 70 × 90 mm, two-layer
-board. The [R9 ordering guide](hardware/pico2-sl3/README.md#design-and-ordering)
+board. The [R10 ordering guide](hardware/pico2-sl3/README.md#design-and-ordering)
 links to the KiCad project, Gerbers, and matching B3 assembly files. Check
 the JLCPCB preview against the [placement notes](hardware/pico2-sl3/assembly/JLCPCB-placement-notes.txt),
 especially the orientation of RGB LED D2 and the Pico sockets.
 
-The assembler fits the sockets (J27 and J28). Hand-solder the Molex SL
+The assembler fits the straight Pico sockets (J27 and J28). R10 staggers
+the SL holes to help hold the headers during soldering. Hand-solder the Molex SL
 headers (J1–J26) and supply a [Pico 2 with factory headers](https://pip.raspberrypi.com/categories/1264-raspberry-pi-pico-2-h)
 (`SC1632`). Seat the Pico with its Micro-USB port facing **USB END**.
 

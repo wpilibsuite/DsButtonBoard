@@ -1,4 +1,4 @@
-# R9 carrier inspection and bench checks
+# R10 carrier inspection and bench checks
 
 Use one assembly to check the design before fitting a whole batch. These
 are checks to perform on hardware. The limits and estimates below are
@@ -11,7 +11,9 @@ USB host, cable, harness lengths and attached loads.
    and [B3 placement notes](assembly/JLCPCB-placement-notes.txt) with USB at the top.
    D2's chamfer belongs at upper left (GND), with +5 V at lower right.
    D1's cathode goes right. Q1 and U2–U5 have pin 1 at upper left.
-   Check that both sockets sit straight over all 20 holes.
+   Check that both sockets sit straight over all 20 holes. The alternating
+   hole offsets on J1–J26 are intentional. Check that each SL housing
+   sits flat and that all pins are soldered.
 2. With the Pico and cables removed, inspect for bridges. Check for
    shorts between VBUS, 3.3 V and ground and check harness continuity
    against the [circuit numbers](../shared/connector-pinout.csv).
